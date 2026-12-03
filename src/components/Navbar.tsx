@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, CalendarHeart, Users, ChevronDown } from 'lucide-react';
+import { Menu, X, CalendarHeart, Users, ChevronDown, ChevronUp } from 'lucide-react';
 import BrandMark from './BrandMark';
 
 const navLinks: { label: string; href: string }[] = [
@@ -29,6 +29,7 @@ const eventsDropdown: { label: string; href: string }[] = [
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -38,7 +39,7 @@ export default function Navbar() {
 
   const isActive = (href: string) => location.pathname.replace(/\/$/, '') === href;
 
-  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
+  useEffect(() => { setMenuOpen(false); setServicesOpen(false); }, [location.pathname]);
   useEffect(() => {
     const updateScroll = () => setIsScrolled(window.scrollY > 52);
     updateScroll();
@@ -46,7 +47,7 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', updateScroll);
   }, []);
   useEffect(() => {
-    const closeDesktopMenu = () => { if (window.innerWidth > NAV_MOBILE_BREAKPOINT) setMenuOpen(false); };
+    const closeDesktopMenu = () => { if (window.innerWidth > NAV_MOBILE_BREAKPOINT) { setMenuOpen(false); setServicesOpen(false); } };
     window.addEventListener('resize', closeDesktopMenu);
     return () => window.removeEventListener('resize', closeDesktopMenu);
   }, []);
@@ -78,7 +79,7 @@ export default function Navbar() {
         <Link className="brand" to="/">
           <BrandMark />
         </Link>
-        <button className="menu" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-controls="main-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        <button className="menu" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-controls="main-navigation" aria-expanded={menuOpen} onClick={() => { setServicesOpen(false); setMenuOpen(!menuOpen); }}>
           {menuOpen ? <X size={26} strokeWidth={1.5} /> : <Menu size={26} strokeWidth={1.5} />}
         </button>
         <nav id="main-navigation" aria-label="Main navigation" className={menuOpen ? 'open' : ''}>
@@ -107,16 +108,21 @@ export default function Navbar() {
         </nav>
         <Link className="button small" to="/contact" onClick={() => setMenuOpen(false)}>Request a Connection Call</Link>
       </header>
-      {/* Shortcuts are always visible on a phone, without opening the hamburger menu. */}
-      <div className="mobile-service-banner" aria-label="Quick navigation to Little Wonders services">
-        <span className="mobile-service-label">Discover more</span>
-        <nav className="mobile-service-links" aria-label="Services and careers shortcuts">
-          <Link to="/wedding-childcare">Weddings</Link>
-          <Link to="/functions">Events</Link>
-          <Link to="/families">Families</Link>
-          <Link to="/defence-care">Defence</Link>
-          <Link to="/locations">Venues</Link>
-          <Link to="/careers">Join our team</Link>
+      {/* Mobile-only disclosure, separate from the hamburger navigation. */}
+      <div className="mobile-service-banner">
+        <button
+          type="button"
+          className="mobile-service-toggle"
+          aria-expanded={servicesOpen}
+          aria-controls="mobile-service-navigation"
+          onClick={() => { setMenuOpen(false); setServicesOpen((open) => !open); }}
+        >
+          <span>Discover more for Families &amp; ADF Support</span>
+          <ChevronUp size={16} strokeWidth={2.5} aria-hidden="true" />
+        </button>
+        <nav id="mobile-service-navigation" className="mobile-service-links" aria-label="Families and ADF support" hidden={!servicesOpen}>
+          <Link to="/families" aria-current={isActive('/families') ? 'page' : undefined} onClick={() => setServicesOpen(false)}>Families</Link>
+          <Link to="/defence-care" aria-current={isActive('/defence-care') ? 'page' : undefined} onClick={() => setServicesOpen(false)}>ADF Support</Link>
         </nav>
       </div>
     </>
