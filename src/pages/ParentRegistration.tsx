@@ -25,6 +25,51 @@ const experiencePreferences = [
   'Childcare experience over 12 months', 'Additional needs experience', 'Infant experience', 'Nursing experience', 'Willing to travel rurally',
 ];
 
+// Options retained from the original Little Wonders home-care registration form.
+const medicalConditions = [
+  'High blood pressure', 'Migraines', 'Respiratory disorders or asthma', 'High cholesterol',
+  'Heart disease / heart attack', 'Hernia', 'Stroke', 'Mental illness', 'Blood disorders',
+  'Arthritis', 'Glandular fever', 'Neck pain', 'Epilepsy or seizures', 'Back pain',
+  'Diabetes', 'Obesity', 'Bone or joint problems', 'Sight impairment', 'Pelvic floor issues',
+  'Hearing impairment', 'Premature birth conditions', 'Asthma', 'Breathing conditions',
+  'Down syndrome', 'Autism spectrum disorder', 'ADHD', 'Food allergies',
+  'Medication allergies', 'Anaphylactic reaction to food', 'Anaphylactic reaction to medication',
+  'Other (provide details below)',
+];
+
+const dietaryOptions = [
+  'Lactose free', 'Organic only', 'Gluten free', 'Low GI', 'No preservatives', 'Alkaline',
+  'Paleo', 'Limited sugar', 'Vegetarian', 'Limited starches', 'Vegan', 'FODMAP',
+  'Other (provide details below)',
+];
+
+function HealthChoices({ name, title, options }: { name: string; title: string; options: string[] }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const none = 'None of the above';
+  const toggle = (option: string, checked: boolean) => {
+    setSelected(previous => {
+      if (!checked) return previous.filter(value => value !== option);
+      if (option === none) return [none];
+      return [...previous.filter(value => value !== none && value !== option), option];
+    });
+  };
+
+  return (
+    <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+      <span id={`${name}_label`} className="field-label">{title} <span>*</span></span>
+      <p className="required-note" id={`${name}_hint`}>Select all that apply, or select None of the above.</p>
+      <div className="choice-grid" role="group" aria-labelledby={`${name}_label`} aria-describedby={`${name}_hint`}>
+        {[none, ...options].map(option => (
+          <label key={option} className="choice">
+            <input type="checkbox" name={name} value={option} checked={selected.includes(option)} onChange={event => toggle(option, event.target.checked)} />
+            <span>{option}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 type SubmitState = 'idle' | 'submitting' | 'success' | 'error';
 
 export default function ParentRegistration() {
@@ -46,10 +91,25 @@ export default function ParentRegistration() {
       return;
     }
 
+    const formData = new FormData(form);
+    // Require an explicit response for each registered child, without requiring a diagnosis.
+    for (let child = 1; child <= visibleChildren; child++) {
+      for (const [suffix, description] of [['medical_conditions', 'medical conditions'], ['dietary_options', 'dietary requirements']]) {
+        const name = `child${child}_${suffix}`;
+        if (formData.getAll(name).length === 0) {
+          const first = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+          if (first) {
+            first.setCustomValidity(`Please select all applicable ${description} for Child ${child}, or None of the above.`);
+            first.reportValidity();
+            first.setCustomValidity('');
+          }
+          return;
+        }
+      }
+    }
+
     setState('submitting');
     setErrorMsg('');
-
-    const formData = new FormData(form);
     const data: Record<string, unknown> = {};
     formData.forEach((value, key) => {
       if (key in data) {
@@ -309,18 +369,19 @@ export default function ParentRegistration() {
               {/* Health & dietary */}
               <fieldset className="form-section" data-section="Health and dietary information">
                 <legend>Health &amp; dietary information<small>These details help us plan safe, comfortable and responsive care.</small></legend>
-                <div className="form-grid">
-                  <div className="field full"><span className="field-label">Does child 1 have allergies? <span>*</span></span><div className="choice-grid">
-                    <label className="choice"><input type="radio" name="child1_allergies" value="yes" required /><span>Yes</span></label>
-                    <label className="choice"><input type="radio" name="child1_allergies" value="no" required /><span>No</span></label>
-                  </div></div>
-                  <div className="field full"><label htmlFor="allergy_information">Allergy details and management information</label><textarea id="allergy_information" name="allergy_information"></textarea></div>
-                  <div className="field full"><span className="field-label">Does child 1 have a medical condition, disability or additional support need? <span>*</span></span><div className="choice-grid">
-                    <label className="choice"><input type="radio" name="child1_medical" value="yes" required /><span>Yes</span></label>
-                    <label className="choice"><input type="radio" name="child1_medical" value="no" required /><span>No</span></label>
-                  </div></div>
-                  <div className="field full"><label htmlFor="medical_information">Medical, access or support details</label><textarea id="medical_information" name="medical_information"></textarea></div>
-                  <div className="field full"><label htmlFor="dietary_requirements">Dietary requirements</label><textarea id="dietary_requirements" name="dietary_requirements"></textarea></div>
+                {Array.from({ length: visibleChildren }, (_, i) => i + 1).map(n => (
+                  <div key={n} className="subsection" style={n === 1 ? { marginTop: 0, paddingTop: 0, borderTop: 0 } : undefined}>
+                    <h3>Child {n} — health &amp; dietary information</h3>
+                    <div className="form-grid">
+                      <HealthChoices name={`child${n}_medical_conditions`} title="Medical conditions, allergies and additional support needs" options={medicalConditions} />
+                      <div className="field full"><label htmlFor={`child${n}_allergy_information`}>Allergy details and management information</label><textarea id={`child${n}_allergy_information`} name={`child${n}_allergy_information`} placeholder="Include the allergen, reaction and any relevant management instructions."></textarea></div>
+                      <div className="field full"><label htmlFor={`child${n}_medical_information`}>Medical, access or support details</label><textarea id={`child${n}_medical_information`} name={`child${n}_medical_information`} placeholder="Include any other conditions, relevant history, access needs, support requirements or medical management plans."></textarea></div>
+                      <HealthChoices name={`child${n}_dietary_options`} title="Dietary requirements" options={dietaryOptions} />
+                      <div className="field full"><label htmlFor={`child${n}_dietary_requirements`}>Dietary requirements and additional notes</label><textarea id={`child${n}_dietary_requirements`} name={`child${n}_dietary_requirements`} placeholder="Include any other dietary needs or food preparation instructions."></textarea></div>
+                    </div>
+                  </div>
+                ))}
+                <div className="form-grid" style={{ marginTop: 20 }}>
                   <div className="field full"><label htmlFor="routines_comfort">Routines, comfort needs and anything else that will help us care well</label><textarea id="routines_comfort" name="routines_comfort"></textarea></div>
                 </div>
                 <p className="form-note">If supporting medical or court documents are needed, please discuss the safest way to provide them with our team. This form does not accept file attachments.</p>
