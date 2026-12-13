@@ -73,9 +73,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       attachments.push({ filename: `${key === 'resume' ? 'Resume' : 'Cover-Letter'}-${filename}`, content: toBase64(bytes) });
     }
 
-    // Temporary synthetic delivery test: exact preview host and strictly fixed test recipient.
-    if (!isPreview(request) || new URL(request.url).hostname !== 'resend-sender-qa.littlewondersfinal.pages.dev' || env.ENQUIRY_TO !== 'delivered@resend.dev' || env.ENQUIRY_FROM !== 'admin@littlewondersaustralia.com') return jsonResponse({ error: 'Synthetic test is disabled on this host.' }, 403);
-
+    if (isPreview(request)) return jsonResponse({ success: true, preview: true, message: 'Preview submission validated; no email sent.' });
     if (!env.RESEND_API_KEY || !env.ENQUIRY_TO || !env.ENQUIRY_FROM) {
       return jsonResponse({ error: 'The application service is not configured. Please email our team instead.' }, 503);
     }
