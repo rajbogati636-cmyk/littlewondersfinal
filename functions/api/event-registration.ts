@@ -35,7 +35,9 @@ export const onRequestPost: PagesFunction<{
     }
 
     if (!isEmail(data.email)) return jsonResponse({ error: 'Please provide a valid email address.' }, 400);
-    if (isPreview(context.request)) return jsonResponse({ success: true, preview: true, message: 'Preview submission validated; no email sent.' });
+    // Temporary synthetic delivery test: exact preview host and strictly fixed test recipient.
+    if (!isPreview(context.request) || new URL(context.request.url).hostname !== 'resend-sender-qa.littlewondersfinal.pages.dev' || context.env.ENQUIRY_TO !== 'delivered@resend.dev' || context.env.ENQUIRY_FROM !== 'admin@littlewondersaustralia.com') return jsonResponse({ error: 'Synthetic test is disabled on this host.' }, 403);
+
     const { RESEND_API_KEY, ENQUIRY_TO, ENQUIRY_FROM } = context.env;
 
     if (!RESEND_API_KEY) {
