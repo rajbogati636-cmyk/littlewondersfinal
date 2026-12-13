@@ -9,6 +9,10 @@ type TurnstileWindow = Window & { turnstile?: WidgetApi };
 const SITE_KEY = '0x4AAAAAAGtEAVWA6r11dIc2';
 let loading: Promise<WidgetApi> | undefined;
 
+export function isFormPreview(): boolean {
+  return /^[a-z0-9-]+\.littlewondersfinal\.pages\.dev$/.test(window.location.hostname);
+}
+
 function loadWidget(): Promise<WidgetApi> {
   const win = window as TurnstileWindow;
   if (win.turnstile) return Promise.resolve(win.turnstile);
@@ -75,7 +79,7 @@ const TurnstileField = forwardRef<TurnstileHandle, { action: string; honeypot?: 
       {honeypot && <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
         <label>Leave this field blank<input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>}
-      {/^[a-z0-9-]+\.littlewondersfinal\.pages\.dev$/.test(window.location.hostname) && <p role="note" style={{ fontSize: '0.85rem' }}>Preview mode: submissions are validated but no emails are sent.</p>}
+      {isFormPreview() && <p role="note" style={{ fontSize: '0.85rem' }}>Preview mode: submissions are validated but no emails are sent.</p>}
       <div ref={container} />
       {status === 'loading' && <p role="status" style={{ fontSize: '0.85rem' }}>Completing security verification…</p>}
       {status === 'error' && <p role="alert" style={{ fontSize: '0.85rem' }}>Security verification is unavailable. <button type="button" onClick={() => { setStatus('loading'); setAttempt(n => n + 1); }}>Retry verification</button></p>}

@@ -1,4 +1,4 @@
-import TurnstileField, { type TurnstileHandle } from '@/components/TurnstileField';
+import TurnstileField, { isFormPreview, type TurnstileHandle } from '@/components/TurnstileField';
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, Phone, Mail, Send } from 'lucide-react';
@@ -63,7 +63,7 @@ export default function Contact() {
           </div>
           <h1 style={{ fontSize: '48px', color: 'var(--ocean)', fontFamily: 'var(--serif)', fontWeight: 500 }}>Thank you!</h1>
           <p style={{ fontSize: '16px', color: 'var(--ink-soft)', lineHeight: 1.7, maxWidth: '500px', margin: '20px auto' }}>
-            Your message has been sent. Our team will be in touch with you shortly.
+            {isFormPreview() ? 'Preview test passed. Your submission was validated; no email was sent.' : "Your message has been sent. Our team will be in touch with you shortly."}
           </p>
           <Link className="button" to="/">Return Home <ArrowRight size={16} strokeWidth={1.8} /></Link>
         </div>

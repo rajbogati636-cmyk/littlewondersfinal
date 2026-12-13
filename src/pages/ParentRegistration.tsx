@@ -1,4 +1,4 @@
-import TurnstileField, { type TurnstileHandle } from '@/components/TurnstileField';
+import TurnstileField, { isFormPreview, type TurnstileHandle } from '@/components/TurnstileField';
 import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
@@ -164,7 +164,7 @@ export default function ParentRegistration() {
           </div>
           <h1 style={{ fontSize: '48px', color: 'var(--ocean)', fontFamily: 'var(--serif)', fontWeight: 500 }}>Thank you!</h1>
           <p style={{ fontSize: '16px', color: 'var(--ink-soft)', lineHeight: 1.7, maxWidth: '500px', margin: '20px auto' }}>
-            We've received your parent registration and our team will be in touch shortly to learn more about your family and the care you're looking for.
+            {isFormPreview() ? 'Preview test passed. Your submission was validated; no email was sent.' : "We've received your parent registration and our team will be in touch shortly to learn more about your family and the care you're looking for."}
           </p>
           <Link className="button" to="/">Return Home <ArrowRight size={16} strokeWidth={1.8} /></Link>
         </div>

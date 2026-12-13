@@ -1,4 +1,4 @@
-import TurnstileField, { type TurnstileHandle } from '@/components/TurnstileField';
+import TurnstileField, { isFormPreview, type TurnstileHandle } from '@/components/TurnstileField';
 import { useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -88,7 +88,7 @@ export default function Careers() {
       <section className="career-application-section" id="application" aria-labelledby="career-application-title">
         <div className="career-form-intro"><p className="eyebrow">We'd love to hear from you</p><h2 id="career-application-title">Careers Application Form</h2><p>Use the form below to express your interest in joining Little Wonders. Fields marked * are required. This form is based on the previous Little Wonders careers application.</p></div>
         {state === 'success' ? (
-          <div className="career-success" role="status"><CheckCircle2 size={42} /><h3>Thank you for applying!</h3><p>Your application has been submitted to Little Wonders. Our team will review your details and contact you if there is a suitable opportunity.</p><button type="button" className="button" onClick={() => setState('idle')}>Submit another application</button></div>
+          <div className="career-success" role="status"><CheckCircle2 size={42} /><h3>Thank you for applying!</h3><p>{isFormPreview() ? 'Preview test passed. Your submission was validated; no email was sent.' : "Your application has been submitted to Little Wonders. Our team will review your details and contact you if there is a suitable opportunity."}</p><button type="button" className="button" onClick={() => setState('idle')}>Submit another application</button></div>
         ) : (
           <form className="career-application-form" onSubmit={handleSubmit} encType="multipart/form-data" onReset={() => turnstileRef.current?.reset()}>
             <fieldset className="career-form-section"><legend>About you</legend>

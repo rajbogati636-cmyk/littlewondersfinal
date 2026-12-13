@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Temporary preview security QA</title><meta name="robots" content="noindex,nofollow"><style>body{font:16px system-ui;max-width:960px;margin:32px auto;padding:16px}pre{white-space:pre-wrap;background:#eee;padding:16px}button{padding:12px}</style><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script></head><body><h1>Preview form security validation</h1><p>Temporary test page. Synthetic data only. Preview handlers suppress email.</p><button id="run">Run all QA checks</button><div id="widget"></div><pre id="results"></pre><script>
+const out=document.querySelector('#results'), run=document.querySelector('#run');
+const safe=/^[a-z0-9-]+\.littlewondersfinal\.pages\.dev$/.test(location.hostname);
+if(!safe){run.disabled=true;out.textContent='Not a preview host.'}
+const forms={
+ contact:{name:'Synthetic QA',email:'qa@example.invalid',message:'Preview-only test'},
+ 'parent-registration':{guardian1_surname:'QA',guardian1_email:'qa@example.invalid',child1_medical_conditions:['None of the above'],child1_dietary_options:['None of the above']},
+ 'event-registration':{surname:'QA',given_names:'Test',email:'qa@example.invalid'},
+ careers:{first_name:'QA',last_name:'Test',date_of_birth:'1990-01-01',phone:'0400000000',email:'qa@example.invalid',position:'Synthetic role',blue_ochre_card:'Yes',cpr:'Yes',drivers_licence:'Yes',reliable_vehicle:'Yes',abn:'Yes',qualified:'Yes',studying:'No',years_experience:'2',age_groups:'Test',why_little_wonders:'QA',five_words:'One two three four five',regions:'Brisbane',consent:'yes'}
+};
+let passed=0,failed=0;
+async function test(action,label,extra,expected,attachment=false) {
+ let data={...forms[action],...extra},body,headers={};
+ if(action==='careers'){body=new FormData();for(const [k,v] of Object.entries(data))body.append(k,String(v));
+ if(attachment)body.append('resume',new Blob(['%PDF-1.4\nSynthetic QA document'],{type:'application/pdf'}),'synthetic.pdf');
+ }else{body=JSON.stringify(data);headers={'Content-Type':'application/json'}}
+ const response=await fetch('/api/'+action,{method:'POST',headers,body});
+ const result=await response.json();
+ const ok=response.status===expected&&(expected!==200||result.preview===true&&result.success===true);
+ if(ok)passed++;else failed++;
+ out.textContent+= (ok?'PASS':'FAIL')+' '+action+' '+label+' -> '+response.status+' '+JSON.stringify(result)+'\n';
+}
+function token(action){return new Promise((resolve,reject)=>{
+ let id;const timer=setTimeout(()=>{if(id)turnstile.remove(id);reject(new Error('Challenge timed out'))},45000);
+ id=turnstile.render('#widget',{sitekey:'0x4AAAAAAGtEAVWA6r11dIc2',action,callback:t=>{clearTimeout(timer);resolve({t,id})},'error-callback':()=>{clearTimeout(timer);reject(new Error('Challenge error'))}});
+});}
+run.onclick=async()=>{if(!safe)return;run.disabled=true;out.textContent='';try{
+ for(const action of Object.keys(forms)){
+  await test(action,'missing token',{},400);
+  await test(action,'invalid token',{'cf-turnstile-response':'synthetic-invalid-token'},400);
+  await test(action,'honeypot',{website:'synthetic spam'},400);
+  const {t,id}=await token(action);
+  await test(action,'valid token',{'cf-turnstile-response':t},200,action==='careers');
+  await test(action,'replayed token',{'cf-turnstile-response':t},400);
+  turnstile.remove(id);
+ }
+ const wrong=await token('contact');
+ await test('event-registration','wrong action',{'cf-turnstile-response':wrong.t},400);
+ turnstile.remove(wrong.id);
+ let r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:'{'});
+ let ok=r.status===400;ok?passed++:failed++;out.textContent+=(ok?'PASS':'FAIL')+' malformed JSON -> '+r.status+'\n';
+ }catch(e){failed++;out.textContent+='ERROR '+e.message+'\n'}finally{out.textContent+='\nDONE: '+passed+' passed, '+failed+' failed';run.disabled=false}};
+</script></body></html>
