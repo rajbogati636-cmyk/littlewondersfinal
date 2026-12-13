@@ -1,7 +1,11 @@
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] ?? ch));
+}
+
 export function buildEmail(title: string, intro: string, d: Record<string, unknown>): string {
   const rows = Object.entries(d).map(([label, val]) => {
     const display = Array.isArray(val) ? val.join(", ") : String(val ?? "—");
-    return `<tr><td style="padding:8px 16px;border-bottom:1px solid #eee;font-weight:600;color:#315f89;text-transform:capitalize;">${label.replace(/[-_]/g, " ")}</td><td style="padding:8px 16px;border-bottom:1px solid #eee;">${display}</td></tr>`;
+    return `<tr><td style="padding:8px 16px;border-bottom:1px solid #eee;font-weight:600;color:#315f89;text-transform:capitalize;">${escapeHtml(label.replace(/[-_]/g, " "))}</td><td style="padding:8px 16px;border-bottom:1px solid #eee;">${escapeHtml(display)}</td></tr>`;
   }).join("");
 
   return `<div style="font-family:Georgia,serif;max-width:600px;margin:0 auto;background:#fbfaf7;padding:32px;">

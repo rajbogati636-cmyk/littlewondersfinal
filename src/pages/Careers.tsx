@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import TurnstileField, { type TurnstileHandle } from '@/components/TurnstileField';
+import { useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Heart, Mail, ShieldCheck, Users } from 'lucide-react';
@@ -35,10 +36,12 @@ function SelectField({ name, label, required = false }: { name: string; label: s
 
 export default function Careers() {
   const [state, setState] = useState<SubmitState>('idle');
+  const turnstileRef = useRef<TurnstileHandle>(null);
   const [error, setError] = useState('');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (state === 'submitting') return;
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     if (!form.querySelector('input[name="regions"]:checked')) {
@@ -54,6 +57,11 @@ export default function Careers() {
         return;
       }
     }
+    if (!data.get('cf-turnstile-response')) {
+      setState('error');
+      setError('Please complete the security verification before submitting.');
+      return;
+    }
     setState('submitting');
     setError('');
     try {
@@ -65,6 +73,8 @@ export default function Careers() {
     } catch (caught) {
       setState('error');
       setError(caught instanceof Error ? caught.message : 'Your application could not be sent.');
+    } finally {
+      turnstileRef.current?.reset();
     }
   }
 
@@ -80,7 +90,7 @@ export default function Careers() {
         {state === 'success' ? (
           <div className="career-success" role="status"><CheckCircle2 size={42} /><h3>Thank you for applying!</h3><p>Your application has been submitted to Little Wonders. Our team will review your details and contact you if there is a suitable opportunity.</p><button type="button" className="button" onClick={() => setState('idle')}>Submit another application</button></div>
         ) : (
-          <form className="career-application-form" onSubmit={handleSubmit} encType="multipart/form-data">
+          <form className="career-application-form" onSubmit={handleSubmit} encType="multipart/form-data" onReset={() => turnstileRef.current?.reset()}>
             <fieldset className="career-form-section"><legend>About you</legend>
               <div className="career-form-grid">
                 <div className="career-field"><label htmlFor="first_name">First name *</label><input id="first_name" name="first_name" autoComplete="given-name" required maxLength={100}/></div>
@@ -128,6 +138,7 @@ export default function Careers() {
             </fieldset>
             <div className="career-consent"><label><input type="checkbox" name="consent" value="yes" required /> <span>I consent to Little Wonders receiving and reviewing my application information for recruitment purposes. I have read the <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer">privacy policy</Link>. *</span></label></div>
             <div className="career-honeypot" aria-hidden="true"><label htmlFor="career_site">Leave this field blank</label><input id="career_site" name="website" tabIndex={-1} autoComplete="off" /></div>
+            <TurnstileField ref={turnstileRef} action="careers" honeypot={false} />
             {error && <p className="career-error" role="alert">{error} You can also email <a href="mailto:admin@littlewondersaustralia.com">admin@littlewondersaustralia.com</a>.</p>}
             <div className="career-form-actions"><button className="button" type="submit" disabled={state === 'submitting'}>{state === 'submitting' ? 'Submitting application…' : 'Submit Application'} <ArrowRight size={17}/></button><p>Applications are delivered to the Little Wonders team. We will contact suitable candidates about next steps.</p></div>
           </form>

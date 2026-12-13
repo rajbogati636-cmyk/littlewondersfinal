@@ -1,6 +1,7 @@
+import { verifyTurnstile, isPreview } from './_turnstile';
 import { corsHeaders, jsonResponse } from './_email';
 
-type Env = { RESEND_API_KEY: string; ENQUIRY_TO: string; ENQUIRY_FROM: string };
+type Env = { TURNSTILE_SECRET?: string; RESEND_API_KEY: string; ENQUIRY_TO: string; ENQUIRY_FROM: string };
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
 const allowedExt = new Set(['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png']);
@@ -31,12 +32,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   try {
     const form = await request.formData();
-    // Honeypot: silently ignore automated submissions.
-    if (String(form.get('website') ?? '').trim()) return jsonResponse({ success: true });
+    if (String(form.get('website') ?? '').trim()) return jsonResponse({ error: 'Invalid submission.' }, 400);
+    const security = await verifyTurnstile(request, env.TURNSTILE_SECRET, form.get('cf-turnstile-response'), 'careers');
+    if (security) return security;
 
     const details: Record<string, string> = {};
     for (const [key, value] of form.entries()) {
-      if (key === 'website' || key === 'cover_letter' || key === 'resume' || key === 'regions') continue;
+      if (key === 'cf-turnstile-response' || key === 'website' || key === 'cover_letter' || key === 'resume' || key === 'regions') continue;
       if (typeof value !== 'string') return jsonResponse({ error: 'Invalid application data.' }, 400);
       if (value.length > 4000) return jsonResponse({ error: 'Please shorten the information provided.' }, 400);
       details[key] = value.trim();
@@ -56,9 +58,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const regions = form.getAll('regions').map(String);
     if (!regions.length || regions.some(r => !regionsList.has(r))) return jsonResponse({ error: 'Please select at least one valid work region.' }, 400);
     details.regions = regions.join(', ');
-    if (!env.RESEND_API_KEY || !env.ENQUIRY_TO || !env.ENQUIRY_FROM) {
-      return jsonResponse({ error: 'The application service is not configured. Please email our team instead.' }, 503);
-    }
 
     const attachments: { filename: string; content: string }[] = [];
     for (const key of ['cover_letter', 'resume']) {
@@ -72,6 +71,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       // Validate basic file signatures for common image/document formats.
       if (extension === 'pdf' && String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') return jsonResponse({ error: 'The uploaded PDF does not appear valid.' }, 400);
       attachments.push({ filename: `${key === 'resume' ? 'Resume' : 'Cover-Letter'}-${filename}`, content: toBase64(bytes) });
+    }
+
+    if (isPreview(request)) return jsonResponse({ success: true, preview: true, message: 'Preview submission validated; no email sent.' });
+    if (!env.RESEND_API_KEY || !env.ENQUIRY_TO || !env.ENQUIRY_FROM) {
+      return jsonResponse({ error: 'The application service is not configured. Please email our team instead.' }, 503);
     }
 
     const rows = Object.entries(details).filter(([key]) => key !== 'consent').map(([key, value]) =>

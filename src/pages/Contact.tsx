@@ -1,3 +1,4 @@
+import TurnstileField, { type TurnstileHandle } from '@/components/TurnstileField';
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, Phone, Mail, Send } from 'lucide-react';
@@ -6,6 +7,7 @@ type SubmitState = 'idle' | 'submitting' | 'success' | 'error';
 
 export default function Contact() {
   const [state, setState] = useState<SubmitState>('idle');
+  const turnstileRef = useRef<TurnstileHandle>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const rootRef = useRef<HTMLElement>(null);
 
@@ -20,11 +22,17 @@ export default function Contact() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (state === 'submitting') return;
     setState('submitting');
     setErrorMsg('');
 
     const form = e.currentTarget;
     const formData = new FormData(form);
+    if (!formData.get('cf-turnstile-response')) {
+      setState('error');
+      setErrorMsg('Please complete the security verification before submitting.');
+      return;
+    }
     const data: Record<string, string> = {};
     formData.forEach((value, key) => { data[key] = String(value); });
 
@@ -34,14 +42,15 @@ export default function Contact() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      if (!response.ok) throw new Error('Request failed');
-      const result = await response.json();
-      if (result.error) throw new Error(result.error);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) throw new Error(result.error || 'Request failed');
       setState('success');
       form.reset();
-    } catch {
+    } catch (caught) {
       setState('error');
-      setErrorMsg('Something went wrong sending your message. Please try again or call us on 0488 233 252.');
+      setErrorMsg(caught instanceof Error && caught.message.startsWith('Security verification') ? caught.message : 'Something went wrong sending your message. Please try again or call us on 0488 233 252.');
+    } finally {
+      turnstileRef.current?.reset();
     }
   };
 
@@ -92,7 +101,7 @@ export default function Contact() {
               </a>
             </div>
           </aside>
-          <form onSubmit={handleSubmit} autoComplete="on">
+          <form onSubmit={handleSubmit} autoComplete="on" onReset={() => turnstileRef.current?.reset()}>
             <div className="registration-form-card">
               <p className="required-note"><span>*</span> Required fields.</p>
               <fieldset className="form-section" data-section="Contact" style={{ paddingBottom: 0 }}>
@@ -112,6 +121,7 @@ export default function Contact() {
                   </div>
                 </div>
               </fieldset>
+              <TurnstileField ref={turnstileRef} action="contact" />
               {state === 'error' && (
                 <div className="form-status is-visible is-error" role="alert" style={{ marginTop: 18 }}>{errorMsg}</div>
               )}

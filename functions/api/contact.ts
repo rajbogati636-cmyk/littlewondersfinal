@@ -1,3 +1,5 @@
+import { jsonResponse } from './_email';
+import { verifyTurnstile, isPreview, isEmail, readFormJson } from './_turnstile';
 interface ContactFormData {
   name: string;
   email: string;
@@ -12,6 +14,7 @@ const corsHeaders = {
 };
 
 export const onRequestPost: PagesFunction<{
+  TURNSTILE_SECRET?: string;
   RESEND_API_KEY: string;
   ENQUIRY_TO: string;
   ENQUIRY_FROM: string;
@@ -21,15 +24,26 @@ export const onRequestPost: PagesFunction<{
   }
 
   try {
-    const data = await context.request.json() as ContactFormData;
+    const raw = await readFormJson(context.request);
+    if (raw instanceof Response) return raw;
+    const token = raw['cf-turnstile-response'];
+    const honeypot = raw.website;
+    delete raw['cf-turnstile-response'];
+    delete raw.website;
+    if (honeypot !== undefined && honeypot !== '') return jsonResponse({ error: 'Invalid submission.' }, 400);
+    const security = await verifyTurnstile(context.request, context.env.TURNSTILE_SECRET, token, 'contact');
+    if (security) return security;
+    const data = raw as ContactFormData;
 
-    if (!data.name || !data.email || !data.message) {
+    if (typeof data.name !== 'string' || !data.name.trim() || !isEmail(data.email) || typeof data.message !== 'string' || !data.message.trim()) {
       return new Response(
         JSON.stringify({ error: "Name, email, and message are required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
+    if (!isEmail(data.email)) return jsonResponse({ error: 'Please provide a valid email address.' }, 400);
+    if (isPreview(context.request)) return jsonResponse({ success: true, preview: true, message: 'Preview submission validated; no email sent.' });
     const { RESEND_API_KEY, ENQUIRY_TO, ENQUIRY_FROM } = context.env;
 
     if (!RESEND_API_KEY) {
@@ -79,10 +93,14 @@ export const onRequestPost: PagesFunction<{
   }
 };
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] ?? ch));
+}
+
 function buildEmail(d: ContactFormData): string {
   const rows = Object.entries(d).map(([label, val]) => {
     const display = Array.isArray(val) ? val.join(", ") : String(val ?? "—");
-    return `<tr><td style="padding:8px 16px;border-bottom:1px solid #eee;font-weight:600;color:#315f89;text-transform:capitalize;">${label.replace(/[-_]/g, " ")}</td><td style="padding:8px 16px;border-bottom:1px solid #eee;">${display}</td></tr>`;
+    return `<tr><td style="padding:8px 16px;border-bottom:1px solid #eee;font-weight:600;color:#315f89;text-transform:capitalize;">${escapeHtml(label.replace(/[-_]/g, " "))}</td><td style="padding:8px 16px;border-bottom:1px solid #eee;">${escapeHtml(display)}</td></tr>`;
   }).join("");
 
   return `<div style="font-family:Georgia,serif;max-width:600px;margin:0 auto;background:#fbfaf7;padding:32px;">

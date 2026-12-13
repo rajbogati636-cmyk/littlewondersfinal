@@ -1,3 +1,4 @@
+import { verifyTurnstile, isPreview, isEmail, readFormJson } from './_turnstile';
 import { buildEmail, corsHeaders, sendViaResend, jsonResponse } from "./_email";
 
 interface EventFormData {
@@ -8,6 +9,7 @@ interface EventFormData {
 }
 
 export const onRequestPost: PagesFunction<{
+  TURNSTILE_SECRET?: string;
   RESEND_API_KEY: string;
   ENQUIRY_TO: string;
   ENQUIRY_FROM: string;
@@ -17,12 +19,23 @@ export const onRequestPost: PagesFunction<{
   }
 
   try {
-    const data = await context.request.json() as EventFormData;
+    const raw = await readFormJson(context.request);
+    if (raw instanceof Response) return raw;
+    const token = raw['cf-turnstile-response'];
+    const honeypot = raw.website;
+    delete raw['cf-turnstile-response'];
+    delete raw.website;
+    if (honeypot !== undefined && honeypot !== '') return jsonResponse({ error: 'Invalid submission.' }, 400);
+    const security = await verifyTurnstile(context.request, context.env.TURNSTILE_SECRET, token, 'event-registration');
+    if (security) return security;
+    const data = raw as EventFormData;
 
-    if (!data.surname || !data.email) {
+    if (typeof data.surname !== 'string' || !data.surname.trim() || !isEmail(data.email)) {
       return jsonResponse({ error: "Required fields are missing" }, 400);
     }
 
+    if (!isEmail(data.email)) return jsonResponse({ error: 'Please provide a valid email address.' }, 400);
+    if (isPreview(context.request)) return jsonResponse({ success: true, preview: true, message: 'Preview submission validated; no email sent.' });
     const { RESEND_API_KEY, ENQUIRY_TO, ENQUIRY_FROM } = context.env;
 
     if (!RESEND_API_KEY) {

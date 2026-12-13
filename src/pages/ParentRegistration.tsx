@@ -1,3 +1,4 @@
+import TurnstileField, { type TurnstileHandle } from '@/components/TurnstileField';
 import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
@@ -76,6 +77,7 @@ export default function ParentRegistration() {
   const [careType, setCareType] = useState('');
   const [visibleChildren, setVisibleChildren] = useState(1);
   const [state, setState] = useState<SubmitState>('idle');
+  const turnstileRef = useRef<TurnstileHandle>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -85,6 +87,7 @@ export default function ParentRegistration() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (state === 'submitting') return;
     const form = e.currentTarget;
     if (!form.checkValidity()) {
       form.reportValidity();
@@ -108,6 +111,11 @@ export default function ParentRegistration() {
       }
     }
 
+    if (!formData.get('cf-turnstile-response')) {
+      setState('error');
+      setErrorMsg('Please complete the security verification before submitting.');
+      return;
+    }
     setState('submitting');
     setErrorMsg('');
     const data: Record<string, unknown> = {};
@@ -132,17 +140,18 @@ export default function ParentRegistration() {
         body: JSON.stringify(data),
       });
 
-      if (!response.ok) throw new Error('Request failed');
-      const result = await response.json();
-      if (result.error) throw new Error(result.error);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) throw new Error(result.error || 'Request failed');
 
       setState('success');
       form.reset();
       setCareType('');
       setVisibleChildren(1);
-    } catch {
+    } catch (caught) {
       setState('error');
-      setErrorMsg('Something went wrong submitting your registration. Please try again or call us on 0488 233 252.');
+      setErrorMsg(caught instanceof Error && caught.message.startsWith('Security verification') ? caught.message : 'Something went wrong submitting your registration. Please try again or call us on 0488 233 252.');
+    } finally {
+      turnstileRef.current?.reset();
     }
   };
 
@@ -194,7 +203,7 @@ export default function ParentRegistration() {
             <p className="registration-aside-note">Your details are sent to Little Wonders when you submit the form.</p>
           </aside>
 
-          <form ref={formRef} onSubmit={handleSubmit} autoComplete="on">
+          <form ref={formRef} onSubmit={handleSubmit} autoComplete="on" onReset={() => turnstileRef.current?.reset()}>
             <div className="registration-form-card">
               <p className="required-note"><span>*</span> Required fields. Please do not include information that is not relevant to arranging care.</p>
 
@@ -396,6 +405,7 @@ export default function ParentRegistration() {
                 <span>I understand and consent to Little Wonders using the information in this form to respond to my parent registration enquiry. <span>*</span></span>
               </label>
 
+              <TurnstileField ref={turnstileRef} action="parent-registration" />
               {state === 'error' && (
                 <div className="form-status is-visible is-error">{errorMsg}</div>
               )}
